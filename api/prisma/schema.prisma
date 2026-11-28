@@ -1,0 +1,111 @@
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum CustomerType {
+  DEALER
+  CONTRACTOR
+  RETAIL
+}
+
+enum OrderStatus {
+  PLACED
+  CUT
+  SHIPPED
+  CANCELLED
+}
+
+enum ProductStatus {
+  ACTIVE
+  DISCONTINUED
+}
+
+model Product {
+  id             Int           @id @default(autoincrement())
+  code           String        @unique
+  name           String
+  cores          String
+  crossSection   Decimal       @db.Decimal(5, 2)
+  colour         String
+  pricePerMetre  Int
+  minCutLength   Int
+  status         ProductStatus @default(ACTIVE)
+  drums          Drum[]
+  orderLines     OrderLine[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Drum {
+  id             Int          @id @default(autoincrement())
+  lotNumber      String       @unique
+  productId      Int
+  originalMetres Int
+  remainingMetres Int
+  receivedDate   DateTime
+  product        Product      @relation(fields: [productId], references: [id], onDelete: Restrict)
+  allocations    Allocation[]
+  scrapRecords   ScrapRecord[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+
+model Customer {
+  id        Int          @id @default(autoincrement())
+  name      String
+  phone     String?
+  email     String?
+  type      CustomerType
+  orders    Order[]
+  createdAt DateTime     @default(now())
+}
+
+
+model Order {
+  id         Int         @id @default(autoincrement())
+  orderNumber String     @unique
+  customerId Int
+  status     OrderStatus @default(PLACED)
+  customer   Customer    @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  lines      OrderLine[]
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+}
+
+model OrderLine {
+  id             Int          @id @default(autoincrement())
+  orderId        Int
+  productId      Int
+  lengthMetres   Int
+  pricePerMetre  Int
+  lineTotal      Int
+  order          Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  product        Product      @relation(fields: [productId], references: [id], onDelete: Restrict)
+  allocation     Allocation?
+}
+
+model Allocation {
+  id             Int       @id @default(autoincrement())
+  orderLineId    Int       @unique
+  drumId         Int
+  cutMetres      Int
+  leftoverMetres Int
+  orderLine      OrderLine @relation(fields: [orderLineId], references: [id], onDelete: Restrict)
+  drum           Drum      @relation(fields: [drumId], references: [id], onDelete: Restrict)
+  createdAt      DateTime  @default(now())
+}
+
+model ScrapRecord {
+  id          Int      @id @default(autoincrement())
+  drumId      Int
+  scrapMetres Int
+  recordedAt  DateTime @default(now())
+  drum        Drum     @relation(fields: [drumId], references: [id], onDelete: Restrict)
+}
